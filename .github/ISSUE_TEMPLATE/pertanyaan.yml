@@ -1,0 +1,17 @@
+name: Pertanyaan setup
+description: Bingung di salah satu langkah setup
+labels: [pertanyaan]
+body:
+  - type: input
+    id: langkah
+    attributes:
+      label: Langkah ke berapa di README?
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: Detail
+      description: Apa yang Anda lihat di layar. Jangan tempel token atau link Sheet.
+    validations:
+      required: true
