@@ -1,6 +1,6 @@
 /**
  * TokoArab GAS: server gratis untuk aplikasi kasir TokoArab, memakai Google Sheets sebagai database.
- * https://github.com/rifqiabd/assimbanipos-gas
+ * https://github.com/smktqa/assimbanipos-gas
  * Kontrak: POST { action, token, payload } → JSON
  * DB: Google Spreadsheet (tab per entitas). ID spreadsheet di properti SCRIPT.
  * Setup & rotasi token: lihat README.md (menu TokoArab di Sheet, atau jalankan setupBackend dari editor).
@@ -617,7 +617,7 @@ function menuRotasi() {
 
 function menuVersi() {
   SpreadsheetApp.getUi().alert('TokoArab GAS versi ' + VERSI + ' (API ' + API_VERSI + ').\n\n' +
-    'Cek versi terbaru di https://github.com/rifqiabd/assimbanipos-gas/releases');
+    'Cek versi terbaru di https://github.com/smktqa/assimbanipos-gas/releases');
 }
 
 /** Jalankan dari editor bila token bocor / ganti perangkat: token lama langsung tidak berlaku. */
