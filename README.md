@@ -28,7 +28,7 @@ Buka **[Template TokoArab GAS](TEMPLATE_SHEET_URL)** lalu klik **Buat salinan**.
 
 ### 2. Siapkan database
 
-Di Sheet salinan Anda, tunggu menu **TokoArab** muncul di sebelah menu Bantuan (sekitar 5 detik), lalu klik **TokoArab > 1. Siapkan database**.
+Di Sheet salinan Anda, tunggu menu **TokoArab** muncul di sebelah menu Bantuan (sekitar 5 detik), lalu klik **TokoArab > Buka panel TokoArab**. Panel di sisi kanan memandu langkah 2 sampai 5, dan tiap langkah tercentang setelah selesai. Klik **Siapkan database** di panel (atau menu **TokoArab > 1. Siapkan database**).
 
 Google akan meminta izin karena script ini belum diverifikasi Google. Ini wajar untuk script pribadi:
 
@@ -58,7 +58,7 @@ Script hanya meminta akses ke Sheet ini dan untuk menjalankan web app. Kodenya b
 
 ### 4. Ambil token
 
-Kembali ke Sheet, klik **TokoArab > Tampilkan token**, lalu salin token-nya.
+Kembali ke Sheet, buka **TokoArab > Buka panel TokoArab**, lalu klik **Salin token**. Bila web app sudah di-deploy, URL `/exec` juga muncul di panel dengan tombol **Salin**. (Cara lama tetap ada: **TokoArab > Tampilkan token**.)
 
 Perlakukan token seperti kata sandi. Siapa pun yang memegang URL dan token bisa membaca dan mengubah semua data toko.
 
@@ -75,7 +75,7 @@ Selesai. Jangan bagikan Sheet ini ke siapa pun; aplikasi tidak butuh Sheet dibag
 ## Setup alternatif (tanpa template)
 
 1. Buka <https://script.google.com> > **Proyek baru**.
-2. Salin isi [src/Code.gs](src/Code.gs) ke file `Code.gs`.
+2. Salin isi [src/Code.gs](src/Code.gs) ke file `Code.gs`. Panel samping hanya muncul untuk script yang menempel di Sheet; bila Anda memakainya, tambahkan juga file HTML bernama `Sidebar` berisi [src/Sidebar.html](src/Sidebar.html).
 3. Di **Setelan proyek**, centang "Tampilkan file manifes appsscript.json di editor", lalu salin isi [src/appsscript.json](src/appsscript.json).
 4. Pilih fungsi `setupBackend` di toolbar, klik **Jalankan**. Ini membuat Sheet `TokoArab DB` di Drive Anda dan token baru. Token tertulis di **Log eksekusi**.
 5. Lanjutkan ke langkah 3 (deploy) dan 5 di atas.
@@ -84,23 +84,25 @@ Pengguna `clasp`: salin `.clasp.json.example` menjadi `.clasp.json`, isi `script
 
 ## Cara update
 
-Aplikasi kasir memeriksa versi script lewat `ping`. Bila muncul peringatan bahwa script perlu diperbarui:
+Aplikasi kasir memeriksa versi script lewat `ping`. Anda juga bisa klik **Cek update** di panel TokoArab. Bila ada versi baru:
 
 1. Buka [rilis terbaru](https://github.com/rifqiabd/assimbanipos-gas/releases) dan baca [CHANGELOG](CHANGELOG.md).
-2. Di Sheet: **Ekstensi > Apps Script**. Ganti seluruh isi `Code.gs` dengan versi baru, simpan.
+2. Di Sheet: **Ekstensi > Apps Script**. Ganti seluruh isi `Code.gs` dengan versi baru, simpan. Lakukan hal yang sama untuk `Sidebar.html` (buat file HTML bernama `Sidebar` bila belum ada).
 3. **Terapkan > Kelola deployment**, klik ikon pensil, pilih **Versi: Versi baru**, klik **Terapkan**.
 
 Langkah 3 penting: tanpa itu URL lama tetap menjalankan kode lama. Dengan cara ini URL tidak berubah, jadi aplikasi kasir tidak perlu diubah.
 
 ## Ganti token
 
-Lakukan bila token bocor, perangkat hilang, atau karyawan berhenti: **TokoArab > Ganti token (rotasi)** (atau jalankan `rotasiToken` di editor). Token lama langsung tidak berlaku. Isi token baru di setiap perangkat kasir.
+Lakukan bila token bocor, perangkat hilang, atau karyawan berhenti: tombol **Ganti token** di panel TokoArab, atau menu **TokoArab > Ganti token (rotasi)** (atau jalankan `rotasiToken` di editor). Token lama langsung tidak berlaku. Isi token baru di setiap perangkat kasir.
 
 ## Keamanan
 
 - Script berjalan sebagai Anda (pemilik Sheet). Sheet tidak perlu dan jangan dibagikan.
 - Setiap permintaan harus membawa token yang benar; tanpa itu ditolak `UNAUTHORIZED`.
 - `GET /exec` hanya membalas `pong`. Token tidak pernah dikirim lewat URL.
+- Panel TokoArab hanya bisa dibuka dari dalam Sheet oleh orang yang punya akses ke Sheet itu, bukan lewat URL web app. Karena itu Sheet jangan dibagikan: siapa pun yang bisa mengedit Sheet bisa melihat token.
+- **Cek update** di panel memeriksa GitHub langsung dari browser Anda, jadi script tidak butuh izin akses internet.
 - Login gagal dibatasi: 5 kali gagal dalam 15 menit untuk nama yang sama akan dikunci sementara (`TERLALU_BANYAK`).
 - PIN disimpan sebagai hash PBKDF2 yang dibuat aplikasi kasir.
 - Teks yang diawali `= + - @` diberi awalan `'` sebelum ditulis ke Sheet supaya tidak dijalankan sebagai rumus.

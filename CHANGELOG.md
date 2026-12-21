@@ -3,6 +3,12 @@
 Format versi: `MAYOR.MINOR.PATCH`. Angka `API` hanya naik bila aplikasi kasir butuh perubahan di script.
 Bila aplikasi menampilkan peringatan "script GAS perlu diperbarui", ikuti [Cara update](README.md#cara-update).
 
+## 1.1.0 (API 1)
+
+- Panel samping **TokoArab** di Google Sheet (menu **TokoArab > Buka panel TokoArab**): panduan setup langkah demi langkah yang tercentang otomatis, tombol **Salin token** dan salin URL web app, status (versi, sync terakhir, jumlah produk dan transaksi), **Ganti token** dengan konfirmasi, dan **Cek update**.
+- Script mencatat jam terakhir aplikasi kasir menghubunginya (paling sering sekali per menit) untuk ditampilkan di panel.
+- Tidak ada perubahan kontrak API; aplikasi kasir tidak perlu diubah. Saat update, tambahkan file `Sidebar.html`.
+
 ## 1.0.0 (API 1)
 
 - Rilis pertama sebagai repo terpisah, diambil dari folder `gasserver` di aplikasi TokoArab.

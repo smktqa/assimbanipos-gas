@@ -11,3 +11,4 @@ Simpan screenshot dengan nama berikut, lalu hapus tanda komentar `<!-- -->` di b
 | `05-setelan-web-app.png` | Isian Jalankan sebagai: Saya, Akses: Siapa saja |
 | `06-token.png` | Kotak dialog token (token diburamkan) |
 | `07-pengaturan-kasir.png` | Aplikasi kasir, Pengaturan > Sinkronisasi > Lanjutan |
+| `08-panel-tokoarab.png` | Panel samping **TokoArab** di Sheet, semua langkah tercentang (token tersembunyi) |

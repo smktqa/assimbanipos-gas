@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 12px 14px 20px; font: 13px/1.45 Arial, sans-serif; color: #202124; }
+  h2 { font-size: 13px; margin: 18px 0 8px; color: #3c4043; text-transform: uppercase; letter-spacing: .04em; }
+  h2:first-child { margin-top: 0; }
+  p { margin: 0 0 8px; }
+  .muted { color: #5f6368; }
+  .kecil { font-size: 12px; }
+  ol { margin: 0; padding: 0; list-style: none; counter-reset: langkah; }
+  ol > li { counter-increment: langkah; position: relative; padding: 0 0 12px 30px; }
+  ol > li::before {
+    content: counter(langkah); position: absolute; left: 0; top: 0;
+    width: 20px; height: 20px; border-radius: 50%; border: 1px solid #dadce0;
+    font-size: 11px; line-height: 18px; text-align: center; color: #5f6368;
+  }
+  ol > li.selesai::before { content: "\2713"; background: #1e8e3e; border-color: #1e8e3e; color: #fff; }
+  ol > li b { display: block; margin-bottom: 2px; }
+  ol ul { margin: 4px 0 0; padding-left: 16px; }
+  button {
+    font: inherit; font-size: 12px; padding: 6px 12px; border-radius: 4px; cursor: pointer;
+    border: 1px solid #dadce0; background: #fff; color: #1a73e8;
+  }
+  button:hover { background: #f1f3f4; }
+  button:focus-visible { outline: 2px solid #1a73e8; outline-offset: 1px; }
+  button.utama { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+  button.utama:hover { background: #1765cc; }
+  button.bahaya { color: #c5221f; }
+  button.bahaya.yakin { background: #c5221f; border-color: #c5221f; color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .baris { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+  .salin { display: flex; gap: 6px; margin-top: 6px; }
+  .salin input {
+    flex: 1; min-width: 0; font: 12px/1.2 monospace; padding: 6px 8px;
+    border: 1px solid #dadce0; border-radius: 4px; background: #f8f9fa; color: #202124;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 5px 0; border-bottom: 1px solid #f1f3f4; vertical-align: top; }
+  td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  .pesan { margin-top: 6px; font-size: 12px; min-height: 1em; }
+  .pesan.ok { color: #1e8e3e; }
+  .pesan.galat { color: #c5221f; }
+  .kotak { border: 1px solid #dadce0; border-radius: 6px; padding: 10px 12px; }
+  a { color: #1a73e8; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<h2>Status</h2>
+<div id="memuat" class="muted">Memuat...</div>
+<table id="tabelStatus" hidden>
+  <tr><td>Versi script</td><td id="sVersi"></td></tr>
+  <tr><td>Sync terakhir</td><td id="sSync"></td></tr>
+  <tr><td>Produk</td><td id="sProduk"></td></tr>
+  <tr><td>Transaksi</td><td id="sTransaksi"></td></tr>
+</table>
+<div class="baris">
+  <button type="button" id="btnMuatUlang">Muat ulang</button>
+  <button type="button" id="btnUpdate">Cek update</button>
+</div>
+<div id="pesanUpdate" class="pesan"></div>
+
+<h2>Langkah setup</h2>
+<ol>
+  <li id="l1">
+    <b>Siapkan database</b>
+    <span class="muted kecil">Membuat tab tabel dan API token di Sheet ini.</span>
+    <div class="baris"><button type="button" class="utama" id="btnSetup">Siapkan database</button></div>
+    <div id="pesanSetup" class="pesan"></div>
+  </li>
+  <li id="l2">
+    <b>Deploy sebagai web app</b>
+    <span class="muted kecil">Klik <b style="display:inline">Ekstensi &gt; Apps Script</b>, lalu <b style="display:inline">Terapkan &gt; Deployment baru</b>, jenis Aplikasi web.</span>
+    <ul class="kecil muted">
+      <li>Jalankan sebagai: <b style="display:inline">Saya</b></li>
+      <li>Yang memiliki akses: <b style="display:inline">Siapa saja</b></li>
+    </ul>
+    <div id="urlAda" hidden>
+      <span class="kecil">URL web app:</span>
+      <div class="salin">
+        <input id="inUrl" readonly aria-label="URL web app">
+        <button type="button" id="btnSalinUrl">Salin</button>
+      </div>
+      <div id="pesanUrl" class="pesan"></div>
+    </div>
+    <p id="urlTidakAda" class="kecil muted" style="margin-top:6px">Setelah deploy, salin URL yang berakhiran <code>/exec</code> dari dialog deployment.</p>
+  </li>
+  <li id="l3">
+    <b>Salin token</b>
+    <span class="muted kecil">Rahasiakan seperti kata sandi. Siapa pun yang punya URL dan token bisa mengubah data toko.</span>
+    <div class="salin">
+      <input id="inToken" type="password" readonly value="" placeholder="Belum ada token" aria-label="API token">
+      <button type="button" id="btnLihat">Lihat</button>
+      <button type="button" class="utama" id="btnSalinToken">Salin token</button>
+    </div>
+    <div id="pesanToken" class="pesan"></div>
+  </li>
+  <li id="l4">
+    <b>Hubungkan aplikasi kasir</b>
+    <span class="muted kecil">Di aplikasi: Pengaturan &gt; Sinkronisasi &gt; Lanjutan: Google Apps Script Manual. Tempel URL dan token, lalu simpan. Langkah ini tercentang setelah aplikasi berhasil sync.</span>
+  </li>
+</ol>
+
+<h2>Ganti token</h2>
+<div class="kotak">
+  <p class="kecil">Lakukan bila token bocor, perangkat hilang, atau karyawan berhenti. Token lama langsung tidak berlaku dan semua perangkat kasir harus diisi token baru.</p>
+  <div class="baris">
+    <button type="button" class="bahaya" id="btnRotasi">Ganti token</button>
+    <button type="button" id="btnBatalRotasi" hidden>Batal</button>
+  </div>
+  <div id="pesanRotasi" class="pesan"></div>
+</div>
+
+<h2>Bantuan</h2>
+<p class="kecil muted">Versi gratis ini tanpa dukungan resmi. Panduan lengkap dan laporan masalah ada di
+  <a href="https://github.com/rifqiabd/assimbanipos-gas#readme" target="_blank" rel="noopener">GitHub</a>.
+  Tidak mau repot? <a href="https://tokoarab.pages.dev/" target="_blank" rel="noopener">Lihat Paket Toko</a>.</p>
+
+<script>
+  var REPO_API = 'https://api.github.com/repos/rifqiabd/assimbanipos-gas/releases/latest';
+  var REPO_RILIS = 'https://github.com/rifqiabd/assimbanipos-gas/releases';
+  var status = null;
+  var tokenDimuat = false;
+
+  function $(id) { return document.getElementById(id); }
+
+  function pesan(id, teks, jenis) {
+    var el = $(id);
+    el.textContent = teks || '';
+    el.className = 'pesan' + (jenis ? ' ' + jenis : '');
+  }
+
+  function angka(n) {
+    return n === null || n === undefined ? '-' : Number(n).toLocaleString('id-ID');
+  }
+
+  function waktu(ms) {
+    if (!ms) return 'Belum pernah';
+    var detik = Math.round((Date.now() - ms) / 1000);
+    if (detik < 120) return 'Baru saja';
+    var menit = Math.round(detik / 60);
+    if (menit < 60) return menit + ' menit lalu';
+    var jam = Math.round(menit / 60);
+    if (jam < 24) return jam + ' jam lalu';
+    return new Date(ms).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  function gagal(id) {
+    return function (err) { pesan(id, 'Gagal: ' + (err && err.message || err), 'galat'); };
+  }
+
+  function tampilkan(s) {
+    status = s;
+    $('memuat').hidden = true;
+    $('tabelStatus').hidden = false;
+    $('sVersi').textContent = s.versi + ' (API ' + s.api + ')';
+    $('sSync').textContent = waktu(s.terakhirSync);
+    $('sProduk').textContent = s.dbSiap ? angka(s.produk) : '-';
+    $('sTransaksi').textContent = s.dbSiap ? angka(s.transaksi) : '-';
+
+    $('l1').classList.toggle('selesai', s.dbSiap && s.adaToken);
+    $('btnSetup').hidden = s.dbSiap && s.adaToken;
+    $('l2').classList.toggle('selesai', !!s.urlWebApp);
+    $('urlAda').hidden = !s.urlWebApp;
+    $('urlTidakAda').hidden = !!s.urlWebApp;
+    $('inUrl').value = s.urlWebApp || '';
+    $('l3').classList.toggle('selesai', s.adaToken);
+    $('inToken').placeholder = s.adaToken ? 'Tersembunyi, klik Lihat' : 'Belum ada token';
+    $('btnSalinToken').disabled = !s.adaToken;
+    $('btnLihat').disabled = !s.adaToken;
+    $('btnRotasi').disabled = !s.adaToken;
+    $('l4').classList.toggle('selesai', !!s.terakhirSync);
+  }
+
+  function muat() {
+    $('memuat').hidden = false;
+    google.script.run.withSuccessHandler(tampilkan).withFailureHandler(function (err) {
+      $('memuat').textContent = 'Gagal memuat status: ' + (err && err.message || err);
+    }).panelStatus();
+  }
+
+  function salin(input, idPesan, label) {
+    var teks = input.value;
+    if (!teks) return;
+    function berhasil() { pesan(idPesan, label + ' disalin.', 'ok'); }
+    function cadangan() {
+      var tipe = input.type;
+      input.type = 'text';
+      input.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (_) {}
+      input.type = tipe;
+      input.setSelectionRange(0, 0);
+      if (ok) berhasil();
+      else pesan(idPesan, 'Tidak bisa menyalin otomatis. Klik Lihat, lalu salin manual (Ctrl+C).', 'galat');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(teks).then(berhasil, cadangan);
+    } else {
+      cadangan();
+    }
+  }
+
+  function denganToken(lanjut) {
+    if (tokenDimuat) return lanjut();
+    google.script.run.withSuccessHandler(function (t) {
+      $('inToken').value = t;
+      tokenDimuat = true;
+      lanjut();
+    }).withFailureHandler(gagal('pesanToken')).panelToken();
+  }
+
+  $('btnMuatUlang').onclick = muat;
+
+  $('btnSetup').onclick = function () {
+    var btn = this;
+    btn.disabled = true;
+    pesan('pesanSetup', 'Menyiapkan...');
+    google.script.run.withSuccessHandler(function (s) {
+      btn.disabled = false;
+      tokenDimuat = false;
+      pesan('pesanSetup', 'Database siap.', 'ok');
+      tampilkan(s);
+    }).withFailureHandler(function (err) {
+      btn.disabled = false;
+      gagal('pesanSetup')(err);
+    }).panelSetup();
+  };
+
+  $('btnSalinUrl').onclick = function () { salin($('inUrl'), 'pesanUrl', 'URL'); };
+
+  $('btnSalinToken').onclick = function () {
+    denganToken(function () { salin($('inToken'), 'pesanToken', 'Token'); });
+  };
+
+  $('btnLihat').onclick = function () {
+    var btn = this;
+    denganToken(function () {
+      var tampak = $('inToken').type === 'text';
+      $('inToken').type = tampak ? 'password' : 'text';
+      btn.textContent = tampak ? 'Lihat' : 'Sembunyikan';
+    });
+  };
+
+  // Dua langkah: klik pertama minta konfirmasi, klik kedua baru mengganti token.
+  $('btnRotasi').onclick = function () {
+    var btn = this;
+    if (!btn.classList.contains('yakin')) {
+      btn.classList.add('yakin');
+      btn.textContent = 'Ya, ganti token sekarang';
+      $('btnBatalRotasi').hidden = false;
+      return;
+    }
+    btn.disabled = true;
+    google.script.run.withSuccessHandler(function (t) {
+      batalRotasi();
+      $('inToken').value = t;
+      tokenDimuat = true;
+      pesan('pesanRotasi', 'Token baru sudah dibuat. Salin di langkah 3 dan isi di setiap perangkat kasir.', 'ok');
+    }).withFailureHandler(function (err) {
+      batalRotasi();
+      gagal('pesanRotasi')(err);
+    }).panelRotasi();
+  };
+
+  function batalRotasi() {
+    var btn = $('btnRotasi');
+    btn.classList.remove('yakin');
+    btn.textContent = 'Ganti token';
+    btn.disabled = !(status && status.adaToken);
+    $('btnBatalRotasi').hidden = true;
+  }
+  $('btnBatalRotasi').onclick = batalRotasi;
+
+  function bandingVersi(a, b) {
+    var x = String(a).replace(/^v/, '').split('.'), y = String(b).replace(/^v/, '').split('.');
+    for (var i = 0; i < 3; i++) {
+      var d = (Number(x[i]) || 0) - (Number(y[i]) || 0);
+      if (d) return d;
+    }
+    return 0;
+  }
+
+  // Dicek dari browser langsung ke GitHub, jadi script tidak butuh izin akses internet tambahan.
+  $('btnUpdate').onclick = function () {
+    if (!status) return;
+    pesan('pesanUpdate', 'Memeriksa...');
+    fetch(REPO_API, { headers: { Accept: 'application/vnd.github+json' } }).then(function (r) {
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (rilis) {
+      var el = $('pesanUpdate');
+      if (!rilis || !rilis.tag_name) {
+        pesan('pesanUpdate', 'Belum ada rilis di GitHub. Versi Anda ' + status.versi + '.', 'ok');
+        return;
+      }
+      if (bandingVersi(rilis.tag_name, status.versi) > 0) {
+        el.className = 'pesan galat';
+        el.textContent = 'Ada versi baru ' + rilis.tag_name + '. ';
+        var a = document.createElement('a');
+        a.href = rilis.html_url || REPO_RILIS;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = 'Lihat cara update';
+        el.appendChild(a);
+      } else {
+        pesan('pesanUpdate', 'Sudah versi terbaru (' + status.versi + ').', 'ok');
+      }
+    }).catch(function () {
+      var el = $('pesanUpdate');
+      el.className = 'pesan galat';
+      el.textContent = 'Tidak bisa memeriksa. Buka ';
+      var a = document.createElement('a');
+      a.href = REPO_RILIS;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = 'halaman rilis';
+      el.appendChild(a);
+    });
+  };
+
+  muat();
+</script>
+</body>
+</html>
