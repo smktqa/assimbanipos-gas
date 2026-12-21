@@ -8,7 +8,7 @@
 
 // Versi script ini. Aplikasi kasir membaca `api` dari action `ping` dan memberi peringatan
 // bila script lebih lama dari yang dibutuhkan. Naikkan API_VERSI hanya bila kontrak berubah.
-var VERSI = '1.0.0';
+var VERSI = '1.1.0';
 var API_VERSI = 1;
 
 var SS_ID = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
@@ -62,6 +62,7 @@ function doPost(e) {
     if (!token || !samaAman_(String(body.token || ''), token)) {
       return json({ ok: false, error: 'UNAUTHORIZED' }, 401);
     }
+    catatSync_();
     var action = body.action;
     var payload = (body.payload && typeof body.payload === 'object') ? body.payload : {};
     // getRevisi: baca ringan TANPA lock (PropertiesService atomik, ~milidetik)
@@ -96,6 +97,20 @@ function getRevisi_() {
 function bumpRevisi_() {
   var props = PropertiesService.getScriptProperties();
   props.setProperty('REVISI', String(getRevisi_() + 1));
+}
+
+// Jam terakhir aplikasi kasir menghubungi script (untuk panel di Sheet). Ditulis paling sering
+// sekali per menit supaya tidak menghabiskan kuota PropertiesService.
+function catatSync_() {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var now = Date.now();
+    if (now - Number(props.getProperty('TERAKHIR_SYNC') || 0) > 60000) {
+      props.setProperty('TERAKHIR_SYNC', String(now));
+    }
+  } catch (_) {
+    // jangan gagalkan permintaan hanya karena catatan ini
+  }
 }
 
 var APPINFO_KEYS = ['tokoNama', 'alamat', 'telepon', 'footerStruk'];
@@ -521,7 +536,8 @@ function getStokLogs(p) {
 
 // ===== admin (HANYA dijalankan dari editor Apps Script) =====
 function doGet() {
-  // jangan pernah kembalikan token/konfigurasi lewat GET (C-01)
+  // jangan pernah kembalikan token/konfigurasi lewat GET (C-01).
+  // Jangan juga sajikan HtmlService di sini: halaman itu bisa memanggil panelToken() lewat google.script.run.
   return ContentService.createTextOutput('pong');
 }
 
@@ -563,12 +579,19 @@ function sheetInduk_() {
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('TokoArab')
+    .addItem('Buka panel TokoArab', 'menuPanel')
+    .addSeparator()
     .addItem('1. Siapkan database', 'menuSetup')
     .addItem('Tampilkan token', 'menuToken')
     .addItem('Ganti token (rotasi)', 'menuRotasi')
     .addSeparator()
     .addItem('Cek versi script', 'menuVersi')
     .addToUi();
+}
+
+function menuPanel() {
+  var html = HtmlService.createHtmlOutputFromFile('Sidebar').setTitle('TokoArab');
+  SpreadsheetApp.getUi().showSidebar(html);
 }
 
 function menuSetup() {
@@ -617,6 +640,64 @@ function getInfo() {
   };
   console.log(JSON.stringify(info));
   return info;
+}
+
+// ===== panel samping (Sidebar.html). Hanya bisa dipanggil dari Sheet oleh orang yang bisa membukanya,
+// bukan lewat web app: fungsi berakhiran _ tidak bisa dipanggil google.script.run, yang lain bisa. =====
+
+function jumlahBaris_(s, nama) {
+  var sh = s.getSheetByName(nama);
+  return sh ? Math.max(0, sh.getLastRow() - 1) : 0;
+}
+
+/** URL web app /exec bila sudah di-deploy, atau null. */
+function urlWebApp_() {
+  try {
+    var url = ScriptApp.getService().getUrl();
+    return url && /\/exec$/.test(url) ? url : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function panelStatus() {
+  var props = PropertiesService.getScriptProperties();
+  var sheetId = props.getProperty('SHEET_ID');
+  var status = {
+    versi: VERSI,
+    api: API_VERSI,
+    dbSiap: false,
+    adaToken: !!props.getProperty('API_TOKEN'),
+    urlWebApp: urlWebApp_(),
+    terakhirSync: Number(props.getProperty('TERAKHIR_SYNC') || 0) || null,
+    produk: null,
+    transaksi: null,
+  };
+  if (sheetId) {
+    try {
+      var s = SpreadsheetApp.openById(sheetId);
+      status.dbSiap = true;
+      status.produk = jumlahBaris_(s, 'Produk');
+      status.transaksi = jumlahBaris_(s, 'Transaksi');
+    } catch (err) {
+      console.error(String(err && err.stack || err));
+    }
+  }
+  return status;
+}
+
+function panelSetup() {
+  setupBackend();
+  return panelStatus();
+}
+
+function panelToken() {
+  return PropertiesService.getScriptProperties().getProperty('API_TOKEN') || '';
+}
+
+function panelRotasi() {
+  rotasiToken();
+  return panelToken();
 }
 
 /**
