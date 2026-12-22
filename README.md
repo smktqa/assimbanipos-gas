@@ -36,7 +36,7 @@ Google akan meminta izin karena script ini belum diverifikasi Google. Ini wajar 
 2. Klik **Lanjutan** (Advanced), lalu **Buka TokoArab GAS (tidak aman)**.
 3. Klik **Izinkan**.
 
-Script hanya meminta akses ke Sheet ini dan untuk menjalankan web app. Kodenya bisa Anda baca sendiri di [src/Code.gs](src/Code.gs).
+Script meminta akses ke Sheet ini, menampilkan panel di Sheet, mengambil rilis dari GitHub, dan mengubah project script-nya sendiri (untuk tombol **Update sekarang**). Script tidak membaca file lain di Drive Anda. Kodenya bisa Anda baca sendiri di [src/Code.gs](src/Code.gs).
 
 <!-- ![Menu TokoArab](docs/gambar/02-menu-tokoarab.png) -->
 <!-- ![Layar izin Google](docs/gambar/03-izin-google.png) -->
@@ -84,13 +84,27 @@ Pengguna `clasp`: salin `.clasp.json.example` menjadi `.clasp.json`, isi `script
 
 ## Cara update
 
-Aplikasi kasir memeriksa versi script lewat `ping`. Anda juga bisa klik **Cek update** di panel TokoArab. Bila ada versi baru:
+Update hanya mengganti kode script. Data di Sheet, token, dan URL web app tetap sama, jadi aplikasi kasir tidak perlu diubah. Aplikasi kasir memberi peringatan bila script perlu diperbarui, atau klik **Cek update** di panel TokoArab.
 
-1. Buka [rilis terbaru](https://github.com/rifqiabd/assimbanipos-gas/releases) dan baca [CHANGELOG](CHANGELOG.md).
-2. Di Sheet: **Ekstensi > Apps Script**. Ganti seluruh isi `Code.gs` dengan versi baru, simpan. Lakukan hal yang sama untuk `Sidebar.html` (buat file HTML bernama `Sidebar` bila belum ada).
-3. **Terapkan > Kelola deployment**, klik ikon pensil, pilih **Versi: Versi baru**, klik **Terapkan**.
+### Otomatis (versi 1.2.0 ke atas)
 
-Langkah 3 penting: tanpa itu URL lama tetap menjalankan kode lama. Dengan cara ini URL tidak berubah, jadi aplikasi kasir tidak perlu diubah.
+1. Sekali saja per akun Google: buka <https://script.google.com/home/usersettings> dan nyalakan **Google Apps Script API**.
+2. Di panel TokoArab klik **Cek update**, lalu **Update sekarang** dan konfirmasi.
+3. Muat ulang halaman Sheet dan buka panel lagi. Bila Google meminta izin, izinkan, supaya sync kasir tetap jalan.
+
+Tombol ini mengunduh `Code.gs`, `Sidebar.html`, dan `appsscript.json` dari [rilis terbaru](https://github.com/smktqa/assimbanipos-gas/releases/latest), mengganti file itu di project Anda (file lain tidak disentuh), membuat versi baru, lalu memindahkan deployment web app yang sama ke versi itu. Update hanya terjadi saat Anda menekan tombol, tidak pernah sendiri. Bila gagal di tengah jalan, web app tetap menjalankan versi lama.
+
+### Manual (dari 1.0.0 atau 1.1.0, atau bila tombol gagal)
+
+1. Buka [rilis terbaru](https://github.com/smktqa/assimbanipos-gas/releases/latest) dan baca perubahannya.
+2. Di Sheet: **Ekstensi > Apps Script**.
+3. Ganti seluruh isi `Code.gs` dengan [src/Code.gs](src/Code.gs) (tombol **Copy raw file** di GitHub), simpan.
+4. Ganti isi `Sidebar` dengan [src/Sidebar.html](src/Sidebar.html). Bila belum ada (update dari 1.0.0): klik **+** di sebelah "File", pilih **HTML**, beri nama `Sidebar`, tempel isinya, simpan.
+5. Ganti isi `appsscript.json` dengan [src/appsscript.json](src/appsscript.json). Bila file itu tidak terlihat, buka **Setelan proyek** dan centang "Tampilkan file manifes appsscript.json di editor".
+6. Muat ulang Sheet dan buka **TokoArab > Buka panel TokoArab**. Google akan meminta izin baru; izinkan.
+7. **Terapkan > Kelola deployment**, klik ikon pensil di deployment yang ada, pilih **Versi: Versi baru**, klik **Terapkan**. Jangan pilih "Deployment baru", karena URL-nya akan berubah.
+
+Langkah 7 paling sering terlewat: tanpa itu URL tetap menjalankan kode lama. **Siapkan database** tidak perlu dijalankan lagi dan token tidak perlu diganti.
 
 ## Ganti token
 
@@ -102,7 +116,7 @@ Lakukan bila token bocor, perangkat hilang, atau karyawan berhenti: tombol **Gan
 - Setiap permintaan harus membawa token yang benar; tanpa itu ditolak `UNAUTHORIZED`.
 - `GET /exec` hanya membalas `pong`. Token tidak pernah dikirim lewat URL.
 - Panel TokoArab hanya bisa dibuka dari dalam Sheet oleh orang yang punya akses ke Sheet itu, bukan lewat URL web app. Karena itu Sheet jangan dibagikan: siapa pun yang bisa mengedit Sheet bisa melihat token.
-- **Cek update** di panel memeriksa GitHub langsung dari browser Anda, jadi script tidak butuh izin akses internet.
+- **Update sekarang** hanya mengambil file dari rilis resmi di repo ini, memeriksa nomor versinya sebelum dipasang, dan hanya berjalan saat pemilik Sheet menekan tombol.
 - Login gagal dibatasi: 5 kali gagal dalam 15 menit untuk nama yang sama akan dikunci sementara (`TERLALU_BANYAK`).
 - PIN disimpan sebagai hash PBKDF2 yang dibuat aplikasi kasir.
 - Teks yang diawali `= + - @` diberi awalan `'` sebelum ditulis ke Sheet supaya tidak dijalankan sebagai rumus.
