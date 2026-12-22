@@ -8,7 +8,7 @@
 
 // Versi script ini. Aplikasi kasir membaca `api` dari action `ping` dan memberi peringatan
 // bila script lebih lama dari yang dibutuhkan. Naikkan API_VERSI hanya bila kontrak berubah.
-var VERSI = '1.1.0';
+var VERSI = '1.2.0';
 var API_VERSI = 1;
 
 var SS_ID = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
@@ -698,6 +698,148 @@ function panelToken() {
 function panelRotasi() {
   rotasiToken();
   return panelToken();
+}
+
+// ===== update otomatis dari rilis GitHub (tombol "Update sekarang" di panel) =====
+// Hanya jalan saat pemilik Sheet menekan tombol, tidak pernah sendiri. Butuh Google Apps Script API
+// aktif di https://script.google.com/home/usersettings (sekali saja per akun Google).
+
+var REPO_GITHUB = 'smktqa/assimbanipos-gas';
+var URL_SETELAN_API = 'https://script.google.com/home/usersettings';
+// Nama file di project Apps Script → path di repo. File lain milik pengguna tidak disentuh.
+var FILE_RILIS = [
+  { name: 'appsscript', type: 'JSON', path: 'src/appsscript.json' },
+  { name: 'Code', type: 'SERVER_JS', path: 'src/Code.gs' },
+  { name: 'Sidebar', type: 'HTML', path: 'src/Sidebar.html' },
+];
+
+function bandingVersi_(a, b) {
+  var x = String(a).replace(/^v/, '').split('.'), y = String(b).replace(/^v/, '').split('.');
+  for (var i = 0; i < 3; i++) {
+    var d = (Number(x[i]) || 0) - (Number(y[i]) || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+function ambil_(url, opsi) {
+  opsi = opsi || {};
+  opsi.muteHttpExceptions = true;
+  var res = UrlFetchApp.fetch(url, opsi);
+  return { kode: res.getResponseCode(), teks: res.getContentText() };
+}
+
+function rilisTerbaru_() {
+  var r = ambil_('https://api.github.com/repos/' + REPO_GITHUB + '/releases/latest',
+    { headers: { Accept: 'application/vnd.github+json' } });
+  if (r.kode === 404) return null;
+  if (r.kode !== 200) throw new Error('Gagal membaca rilis GitHub (HTTP ' + r.kode + ').');
+  var j = JSON.parse(r.teks);
+  return { tag: j.tag_name, versi: String(j.tag_name).replace(/^v/, ''), url: j.html_url, catatan: j.body || '' };
+}
+
+/** Dipanggil panel: ada versi baru atau tidak. */
+function panelCekUpdate() {
+  var rilis = rilisTerbaru_();
+  if (!rilis) return { ada: false, versiKini: VERSI, pesan: 'Belum ada rilis di GitHub.' };
+  return {
+    ada: bandingVersi_(rilis.versi, VERSI) > 0,
+    versiKini: VERSI,
+    versiBaru: rilis.versi,
+    url: rilis.url,
+  };
+}
+
+function apiScript_(metode, path, body) {
+  var opsi = {
+    method: metode,
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+  };
+  if (body) opsi.payload = JSON.stringify(body);
+  var r = ambil_('https://script.googleapis.com/v1/projects/' + ScriptApp.getScriptId() + path, opsi);
+  if (r.kode === 403 && /has not been used|not enabled|disabled/i.test(r.teks)) {
+    throw new Error('API_MATI');
+  }
+  if (r.kode < 200 || r.kode >= 300) {
+    console.error('Apps Script API ' + metode + ' ' + path + ' → ' + r.kode + ': ' + r.teks);
+    throw new Error('Apps Script API menolak (HTTP ' + r.kode + '). Detail ada di log eksekusi.');
+  }
+  return r.teks ? JSON.parse(r.teks) : {};
+}
+
+/** Deployment web app yang sedang dipakai aplikasi kasir (bukan @HEAD). */
+function deploymentAktif_() {
+  var daftar = (apiScript_('get', '/deployments').deployments || []).filter(function (d) {
+    var web = (d.entryPoints || []).some(function (e) { return e.entryPointType === 'WEB_APP'; });
+    return web && d.deploymentConfig && d.deploymentConfig.versionNumber;
+  });
+  if (daftar.length === 1) return daftar[0];
+  var url = urlWebApp_();
+  for (var i = 0; i < daftar.length; i++) {
+    var cocok = (daftar[i].entryPoints || []).some(function (e) {
+      return e.webApp && e.webApp.url === url;
+    });
+    if (cocok) return daftar[i];
+  }
+  if (!daftar.length) throw new Error('Belum ada deployment web app. Selesaikan langkah 2 dulu.');
+  throw new Error('Ada ' + daftar.length + ' deployment web app dan tidak bisa memilih otomatis. Update manual lewat Kelola deployment.');
+}
+
+/**
+ * Dipanggil panel: unduh rilis terbaru, ganti Code/Sidebar/appsscript, buat versi baru,
+ * lalu arahkan deployment yang sama ke versi itu. URL web app dan token tidak berubah.
+ */
+function panelUpdate() {
+  try {
+    var rilis = rilisTerbaru_();
+    if (!rilis) throw new Error('Belum ada rilis di GitHub.');
+    if (bandingVersi_(rilis.versi, VERSI) <= 0) return { ok: true, sudahTerbaru: true, versi: VERSI };
+
+    // 1. unduh dan periksa file rilis sebelum mengubah apa pun
+    var baru = {};
+    for (var i = 0; i < FILE_RILIS.length; i++) {
+      var f = FILE_RILIS[i];
+      var r = ambil_('https://raw.githubusercontent.com/' + REPO_GITHUB + '/' + encodeURIComponent(rilis.tag) + '/' + f.path);
+      if (r.kode !== 200 || !r.teks) throw new Error('Gagal mengunduh ' + f.path + ' (HTTP ' + r.kode + ').');
+      baru[f.name] = r.teks;
+    }
+    if (baru.Code.indexOf("var VERSI = '" + rilis.versi + "'") < 0) {
+      throw new Error('File Code.gs di rilis ' + rilis.tag + ' tidak cocok dengan nomor versinya. Update dibatalkan.');
+    }
+    JSON.parse(baru.appsscript);
+
+    // 2. ganti isi project, file lain milik pengguna dipertahankan
+    var isi = apiScript_('get', '/content');
+    var files = (isi.files || []).filter(function (x) {
+      return !FILE_RILIS.some(function (f) { return f.name === x.name; });
+    });
+    for (var j = 0; j < FILE_RILIS.length; j++) {
+      files.push({ name: FILE_RILIS[j].name, type: FILE_RILIS[j].type, source: baru[FILE_RILIS[j].name] });
+    }
+    var dep = deploymentAktif_(); // cek sebelum menulis, supaya tidak setengah jalan
+    apiScript_('put', '/content', { files: files });
+
+    // 3. versi baru + deployment yang sama → URL tetap
+    var ver = apiScript_('post', '/versions', { description: 'TokoArab GAS ' + rilis.versi + ' (update dari panel)' });
+    apiScript_('put', '/deployments/' + dep.deploymentId, {
+      deploymentConfig: {
+        scriptId: ScriptApp.getScriptId(),
+        versionNumber: ver.versionNumber,
+        manifestFileName: 'appsscript',
+        description: 'TokoArab GAS ' + rilis.versi,
+      },
+    });
+    console.log('Update ke ' + rilis.versi + ' selesai, versi project ' + ver.versionNumber);
+    return { ok: true, versi: rilis.versi, url: rilis.url };
+  } catch (err) {
+    var pesan = String(err && err.message || err);
+    if (pesan === 'API_MATI') {
+      return { ok: false, apiMati: true, urlSetelan: URL_SETELAN_API };
+    }
+    console.error(String(err && err.stack || err));
+    return { ok: false, pesan: pesan };
+  }
 }
 
 /**

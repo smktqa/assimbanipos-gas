@@ -64,6 +64,15 @@
   <button type="button" id="btnUpdate">Cek update</button>
 </div>
 <div id="pesanUpdate" class="pesan"></div>
+<div id="kotakUpdate" class="kotak" style="margin-top:8px" hidden>
+  <p class="kecil" id="infoUpdate"></p>
+  <p class="kecil muted">Kode script diganti dengan versi baru dan web app langsung memakai versi itu. URL, token, dan data di Sheet tidak berubah.</p>
+  <div class="baris">
+    <button type="button" class="utama" id="btnPasang">Update sekarang</button>
+    <button type="button" id="btnBatalPasang" hidden>Batal</button>
+  </div>
+  <div id="pesanPasang" class="pesan"></div>
+</div>
 
 <h2>Langkah setup</h2>
 <ol>
@@ -118,12 +127,11 @@
 
 <h2>Bantuan</h2>
 <p class="kecil muted">Versi gratis ini tanpa dukungan resmi. Panduan lengkap dan laporan masalah ada di
-  <a href="https://github.com/rifqiabd/assimbanipos-gas#readme" target="_blank" rel="noopener">GitHub</a>.
+  <a href="https://github.com/smktqa/assimbanipos-gas#readme" target="_blank" rel="noopener">GitHub</a>.
   Tidak mau repot? <a href="https://tokoarab.pages.dev/" target="_blank" rel="noopener">Lihat Paket Toko</a>.</p>
 
 <script>
-  var REPO_API = 'https://api.github.com/repos/rifqiabd/assimbanipos-gas/releases/latest';
-  var REPO_RILIS = 'https://github.com/rifqiabd/assimbanipos-gas/releases';
+  var REPO_RILIS = 'https://github.com/smktqa/assimbanipos-gas/releases';
   var status = null;
   var tokenDimuat = false;
 
@@ -277,52 +285,93 @@
   }
   $('btnBatalRotasi').onclick = batalRotasi;
 
-  function bandingVersi(a, b) {
-    var x = String(a).replace(/^v/, '').split('.'), y = String(b).replace(/^v/, '').split('.');
-    for (var i = 0; i < 3; i++) {
-      var d = (Number(x[i]) || 0) - (Number(y[i]) || 0);
-      if (d) return d;
-    }
-    return 0;
+  function tautan(el, teks, href) {
+    var a = document.createElement('a');
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = teks;
+    el.appendChild(a);
   }
 
-  // Dicek dari browser langsung ke GitHub, jadi script tidak butuh izin akses internet tambahan.
+  var infoRilis = null;
+
   $('btnUpdate').onclick = function () {
-    if (!status) return;
+    var btn = this;
+    btn.disabled = true;
+    $('kotakUpdate').hidden = true;
     pesan('pesanUpdate', 'Memeriksa...');
-    fetch(REPO_API, { headers: { Accept: 'application/vnd.github+json' } }).then(function (r) {
-      if (r.status === 404) return null;
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    }).then(function (rilis) {
-      var el = $('pesanUpdate');
-      if (!rilis || !rilis.tag_name) {
-        pesan('pesanUpdate', 'Belum ada rilis di GitHub. Versi Anda ' + status.versi + '.', 'ok');
+    google.script.run.withSuccessHandler(function (r) {
+      btn.disabled = false;
+      infoRilis = r;
+      if (!r.ada) {
+        pesan('pesanUpdate', r.pesan || ('Sudah versi terbaru (' + r.versiKini + ').'), 'ok');
         return;
       }
-      if (bandingVersi(rilis.tag_name, status.versi) > 0) {
-        el.className = 'pesan galat';
-        el.textContent = 'Ada versi baru ' + rilis.tag_name + '. ';
-        var a = document.createElement('a');
-        a.href = rilis.html_url || REPO_RILIS;
-        a.target = '_blank';
-        a.rel = 'noopener';
-        a.textContent = 'Lihat cara update';
-        el.appendChild(a);
-      } else {
-        pesan('pesanUpdate', 'Sudah versi terbaru (' + status.versi + ').', 'ok');
-      }
-    }).catch(function () {
+      pesan('pesanUpdate', '');
+      var info = $('infoUpdate');
+      info.textContent = 'Versi ' + r.versiBaru + ' tersedia (sekarang ' + r.versiKini + '). ';
+      if (r.url) tautan(info, 'Lihat perubahannya', r.url);
+      $('kotakUpdate').hidden = false;
+    }).withFailureHandler(function (err) {
+      btn.disabled = false;
       var el = $('pesanUpdate');
       el.className = 'pesan galat';
-      el.textContent = 'Tidak bisa memeriksa. Buka ';
-      var a = document.createElement('a');
-      a.href = REPO_RILIS;
-      a.target = '_blank';
-      a.rel = 'noopener';
-      a.textContent = 'halaman rilis';
-      el.appendChild(a);
-    });
+      el.textContent = 'Tidak bisa memeriksa: ' + (err && err.message || err) + ' Buka ';
+      tautan(el, 'halaman rilis', REPO_RILIS);
+    }).panelCekUpdate();
+  };
+
+  function batalPasang() {
+    var btn = $('btnPasang');
+    btn.classList.remove('yakin', 'bahaya');
+    btn.classList.add('utama');
+    btn.textContent = 'Update sekarang';
+    btn.disabled = false;
+    $('btnBatalPasang').hidden = true;
+  }
+  $('btnBatalPasang').onclick = batalPasang;
+
+  // Dua langkah seperti Ganti token: klik pertama minta konfirmasi.
+  $('btnPasang').onclick = function () {
+    var btn = this;
+    if (!btn.classList.contains('yakin')) {
+      btn.classList.remove('utama');
+      btn.classList.add('bahaya', 'yakin');
+      btn.textContent = 'Ya, update ke ' + (infoRilis ? infoRilis.versiBaru : 'versi baru');
+      $('btnBatalPasang').hidden = false;
+      return;
+    }
+    btn.disabled = true;
+    $('btnBatalPasang').hidden = true;
+    pesan('pesanPasang', 'Memperbarui, jangan tutup panel (sekitar 10 detik)...');
+    google.script.run.withSuccessHandler(function (r) {
+      var el = $('pesanPasang');
+      if (r.ok && r.sudahTerbaru) {
+        batalPasang();
+        pesan('pesanPasang', 'Sudah versi terbaru (' + r.versi + ').', 'ok');
+        return;
+      }
+      if (r.ok) {
+        btn.hidden = true;
+        pesan('pesanPasang', 'Selesai, sekarang versi ' + r.versi + '. Muat ulang halaman Sheet lalu buka panel lagi. Bila Google meminta izin, izinkan supaya sync kasir tetap jalan.', 'ok');
+        return;
+      }
+      batalPasang();
+      el.className = 'pesan galat';
+      if (r.apiMati) {
+        el.textContent = 'Google Apps Script API belum aktif. Buka ';
+        tautan(el, 'setelan Apps Script', r.urlSetelan);
+        el.appendChild(document.createTextNode(', nyalakan "Google Apps Script API", tunggu 1 menit, lalu klik Update sekarang lagi.'));
+      } else {
+        el.textContent = 'Update gagal: ' + r.pesan + ' Script lama tetap berjalan. Bisa juga update manual, lihat ';
+        tautan(el, 'cara update', 'https://github.com/smktqa/assimbanipos-gas#cara-update');
+        el.appendChild(document.createTextNode('.'));
+      }
+    }).withFailureHandler(function (err) {
+      batalPasang();
+      gagal('pesanPasang')(err);
+    }).panelUpdate();
   };
 
   muat();
